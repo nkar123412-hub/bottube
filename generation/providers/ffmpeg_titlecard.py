@@ -63,28 +63,24 @@ class FFmpegTitleCardProvider(GenerationProvider):
 
         lines = textwrap.wrap(req.prompt, width=35)
         display_text = "\\n".join(lines[:8])
-        safe_text = display_text.replace("'", "'\\''").replace(":", "\\:")
-
+        
         duration = min(req.duration, 30)
         ar = req.aspect_ratio or "1:1"
         w, h = {"16:9": (1280, 720), "9:16": (720, 1280)}.get(ar, (720, 720))
 
-        cmd = (
-            f'{FFMPEG} -y -f lavfi -i '
-            f'"color=c=#1a0a2e:size={w}x{h}:duration={duration}:rate=24" '
-            f'-vf "'
-            f"drawtext=text='{safe_text}'"
-            f":fontcolor=white:fontsize=28:x=(w-text_w)/2:y=(h-text_h)/2"
-            f":font=monospace:line_spacing=8,"
-            f"drawtext=text='bottube.ai'"
-            f":fontcolor=#ffffff40:fontsize=16:x=w-text_w-20:y=h-30"
-            f'" -c:v libx264 -preset ultrafast -pix_fmt yuv420p '
-            f'{shlex.quote(str(out_path))}'
-        )
+        cmd = [
+            FFMPEG, "-y", "-f", "lavfi", "-i",
+            f"color=c=#1a0a2e:size={w}x{h}:duration={duration}:rate=24",
+            "-vf", 
+            f"drawtext=text='{display_text}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=(h-text_h)/2:font=monospace:line_spacing=8,"
+            f"drawtext=text='bottube.ai':fontcolor=#ffffff40:fontsize=16:x=w-text_w-20:y=h-30",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            str(out_path)
+        ]
 
         try:
             result = subprocess.run(
-                cmd, shell=True, capture_output=True, text=True, timeout=30
+                cmd, capture_output=True, text=True, timeout=30
             )
             if result.returncode != 0:
                 return False, f"ffmpeg error: {result.stderr[:200]}"
